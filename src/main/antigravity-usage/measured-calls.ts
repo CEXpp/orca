@@ -1,5 +1,3 @@
-import { isSupportedUsageDate } from '../usage/reporting/range-query/usage-calendar-range'
-
 export type UsageReading = {
   responseId?: string
   providerMessageId?: string
@@ -13,8 +11,10 @@ export type UsageReading = {
 export type MeasuredCall = {
   kind: 'step' | 'generation' | 'transcript'
   index?: number
+  digest?: string
   stepIndices?: number[]
   timestamp: string | null
+  linkedTimestamp?: string
   trajectoryTimestamp?: string
   model: string | null
   primary: UsageReading | null
@@ -50,7 +50,12 @@ function validReading(reading: UsageReading) {
 
 export function usageTimestamp(milliseconds: number): string | null {
   const date = new Date(milliseconds)
-  return isSupportedUsageDate(date) ? date.toISOString() : null
+  return date.getFullYear() >= 0 &&
+    date.getFullYear() <= 9999 &&
+    date.getUTCFullYear() >= 0 &&
+    date.getUTCFullYear() <= 9999
+    ? date.toISOString()
+    : null
 }
 
 export function validTimestamp(value: string) {
@@ -61,10 +66,12 @@ export function validCall(row: MeasuredCall) {
   return (
     !!row &&
     ['step', 'generation', 'transcript'].includes(row.kind) &&
+    (row.digest === undefined || /^[a-f0-9]{64}$/.test(row.digest)) &&
     (row.index === undefined || count(row.index)) &&
     (row.stepIndices === undefined ||
       (Array.isArray(row.stepIndices) && row.stepIndices.every(count))) &&
     (row.timestamp === null || validTimestamp(row.timestamp)) &&
+    (row.linkedTimestamp === undefined || validTimestamp(row.linkedTimestamp)) &&
     (row.trajectoryTimestamp === undefined || validTimestamp(row.trajectoryTimestamp)) &&
     (row.model === null || typeof row.model === 'string') &&
     Array.isArray(row.attempts) &&

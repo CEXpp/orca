@@ -7,6 +7,7 @@ import {
 import type { ClaudeUsageDailyAggregate, ClaudeUsageSession } from '../../claude-usage/types'
 import type { CodexUsageDailyAggregate, CodexUsageSession } from '../../codex-usage/types'
 import type { OpenCodeUsageDailyAggregate, OpenCodeUsageSession } from '../../opencode-usage/types'
+import type { MuseUsageDailyAggregate, MuseUsageSession } from '../../muse-usage/types'
 import type { UsageScanWorktreeRef } from '../provider-lifecycle/usage-provider-contract'
 import type {
   UsageCacheSplitRequest,
@@ -30,7 +31,7 @@ export const USAGE_SCAN_WORKER_ENTRY_FILENAME = 'usage-scan-worker-entry.js'
 
 let shared: { client: UsageScanWorkerClient; ready: Promise<UsageScanWorkerClient> } | null = null
 
-function getSharedClient(): Promise<UsageScanWorkerClient> {
+function readyClient(): Promise<UsageScanWorkerClient> {
   if (shared) {
     return shared.ready
   }
@@ -60,6 +61,14 @@ function getSharedClient(): Promise<UsageScanWorkerClient> {
   return ready
 }
 
+function getSharedClient(): Pick<UsageScanWorkerClient, 'scan' | 'splitCacheFile'> {
+  const ready = readyClient()
+  return {
+    scan: async (body) => (await ready).scan(body),
+    splitCacheFile: async (request) => (await ready).splitCacheFile(request)
+  }
+}
+
 export function scanClaudeUsageFilesViaWorker(
   worktrees: UsageScanWorktreeRef[],
   sourceCache: UsageSourceCacheRef,
@@ -69,10 +78,8 @@ export function scanClaudeUsageFilesViaWorker(
   dailyAggregates: ClaudeUsageDailyAggregate[]
 }> {
   return scanClaudeUsageOnWorker(
-    async (body) =>
-      (await getSharedClient()).scan(
-        body.providerId === 'claude' ? { ...body, profileDirs } : body
-      ),
+    (body) =>
+      getSharedClient().scan(body.providerId === 'claude' ? { ...body, profileDirs } : body),
     worktrees,
     sourceCache
   )
@@ -85,11 +92,7 @@ export function scanCodexUsageFilesViaWorker(
   sessions: CodexUsageSession[]
   dailyAggregates: CodexUsageDailyAggregate[]
 }> {
-  return scanCodexUsageOnWorker(
-    async (body) => (await getSharedClient()).scan(body),
-    worktrees,
-    sourceCache
-  )
+  return scanCodexUsageOnWorker((body) => getSharedClient().scan(body), worktrees, sourceCache)
 }
 
 export function scanOpenCodeUsageDatabasesViaWorker(
@@ -101,10 +104,8 @@ export function scanOpenCodeUsageDatabasesViaWorker(
   dailyAggregates: OpenCodeUsageDailyAggregate[]
 }> {
   return scanOpenCodeUsageOnWorker(
-    async (body) =>
-      (await getSharedClient()).scan(
-        body.providerId === 'opencode' ? { ...body, accountDataDirs } : body
-      ),
+    (body) =>
+      getSharedClient().scan(body.providerId === 'opencode' ? { ...body, accountDataDirs } : body),
     worktrees,
     sourceCache
   )
@@ -113,23 +114,22 @@ export function scanOpenCodeUsageDatabasesViaWorker(
 export function scanMuseUsageFilesViaWorker(
   worktrees: UsageScanWorktreeRef[],
   sourceCache: UsageSourceCacheRef
-) {
-  return scanMuseUsageOnWorker(
-    async (body) => (await getSharedClient()).scan(body),
-    worktrees,
-    sourceCache
-  )
+): Promise<{
+  sessions: MuseUsageSession[]
+  dailyAggregates: MuseUsageDailyAggregate[]
+}> {
+  return scanMuseUsageOnWorker((body) => getSharedClient().scan(body), worktrees, sourceCache)
 }
 
 export function scanAntigravityUsageViaWorker(request: AntigravityUsageScanRequest) {
-  return scanAntigravityUsageOnWorker(async (body) => (await getSharedClient()).scan(body), request)
+  return scanAntigravityUsageOnWorker((body) => getSharedClient().scan(body), request)
 }
 
 /** Split source records on the worker; return only report JSON and whether migration occurred. */
-export async function splitUsageCacheFileViaWorker(
+export function splitUsageCacheFileViaWorker(
   request: UsageCacheSplitRequest
 ): Promise<UsageCacheSplitResult> {
-  return (await getSharedClient()).splitCacheFile(request)
+  return getSharedClient().splitCacheFile(request)
 }
 
 export async function stopUsageScanWorker(): Promise<void> {

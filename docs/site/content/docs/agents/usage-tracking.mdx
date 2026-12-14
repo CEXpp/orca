@@ -71,13 +71,13 @@ On the companion app, open the host **Accounts** screen for the same switcher/us
 
 In **Settings → Stats & Usage**, turn on **Antigravity** to see daily token counts and explore usage by model, project, or session. Tracking is off by default. This setting is independent of the subscription limits shown in the status bar.
 
-Orca reads the selected host's local conversation databases. A response copied into a fork counts once when it has a stable response ID. Orca keeps independently measured retries and flags ambiguous records. Reasoning tokens are part of output. If some responses omit their reasoning count, Orca indicates how much is known.
+Orca reads the selected host's local conversation databases. Orca combines active copies of a conversation and uses backups only when no active copy has dated usage. It counts each response ID once across steps, generations, retries, and forks. Different response IDs count separately even when the token counts match. Records without IDs can be harder to deduplicate. Reasoning tokens are part of output. If some responses omit their reasoning count, Orca indicates how much is known.
 
 When no database reading in a conversation has a usable date, Orca can use a single transcript instead. These estimates can include copied history or omit retries. Orca reports fallback sessions, conflicts and records excluded for missing dates. It doesn't combine transcript totals with database totals for the same conversation. Antigravity contributes tokens to the overview without a cost estimate.
 
 On Windows, the desktop app and standalone Orca hosts can also read history from running WSL distributions. To use a custom history directory, set `GEMINI_HOME` in the Windows environment that launches the desktop app or standalone host. Use a UNC path to a running distribution, such as `\\wsl.localhost\Ubuntu\custom\history`. Orca can't discover a value set only inside WSL.
 
-Local totals can appear while Orca prepares the WSL reader. The view updates when the reader is ready. If a scan fails or a source is incomplete, Orca keeps the last complete report. New activity across projects can stay hidden until the next successful scan. On the first scan, Orca can show the records it could read. Use **Refresh** after reconnecting or fixing a damaged log.
+If a scan fails or a source is incomplete, Orca keeps the last complete report. New activity across projects can stay hidden until the next successful scan. On the first scan, Orca can show the records it could read. Use **Refresh** after reconnecting or fixing a damaged log.
 
 ## Estimated cost (Stats)
 

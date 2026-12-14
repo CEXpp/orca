@@ -78,7 +78,6 @@ export type UsageProviderConfig<
 > = {
   prefix: Prefix
   name: Name
-  publishesScanPreview?: boolean
   initialScope: T['scope']
   initialRange: T['range']
   getApi: (host: RuntimeClientTarget) => UsageApi<T>

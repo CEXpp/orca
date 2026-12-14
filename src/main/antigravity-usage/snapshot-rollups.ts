@@ -1,19 +1,19 @@
-import { highestUsageKey } from './highest-usage-key'
+import { highestUsageKey } from '../usage/rollups/highest-usage-key'
 import type {
-  TokenUsageBreakdownKind,
-  TokenUsageBreakdownRow,
-  TokenUsageDailyPoint,
-  TokenUsageRange,
-  TokenUsageScope,
-  TokenUsageSessionRow,
-  TokenUsageSummary
-} from '../../../shared/agent-usage/analytics/token-usage-types'
-import type { UsageDailyAggregate, UsageSession } from './usage-rollup-records'
-export type TokenUsageDailyAggregate = UsageDailyAggregate<Record<never, never>>
-export type TokenUsageSession = UsageSession<Record<never, never>>
+  AntigravityUsageBreakdownKind,
+  AntigravityUsageBreakdownRow,
+  AntigravityUsageDailyPoint,
+  AntigravityUsageRange,
+  AntigravityUsageScope,
+  AntigravityUsageSessionRow,
+  AntigravityUsageSummary
+} from '../../shared/agent-usage/analytics/antigravity-usage-types'
+import type { AntigravityUsageDailyAggregate, AntigravityUsageMetric } from './types'
+import type { UsageSession } from '../usage/rollups/usage-rollup-records'
+type AntigravityUsageSession = UsageSession<AntigravityUsageMetric>
 
 type TokenTotals = Pick<
-  TokenUsageDailyPoint,
+  AntigravityUsageDailyPoint,
   'inputTokens' | 'cachedInputTokens' | 'outputTokens' | 'reasoningOutputTokens' | 'totalTokens'
 >
 
@@ -27,7 +27,7 @@ function emptyTotals(): TokenTotals {
   }
 }
 
-function addTotals(target: TokenTotals, row: TokenUsageDailyAggregate): void {
+function addTotals(target: TokenTotals, row: AntigravityUsageDailyAggregate): void {
   target.inputTokens += row.inputTokens
   target.cachedInputTokens += row.cachedInputTokens
   target.outputTokens += row.outputTokens
@@ -35,13 +35,12 @@ function addTotals(target: TokenTotals, row: TokenUsageDailyAggregate): void {
   target.totalTokens += row.totalTokens
 }
 
-export function buildTokenUsageSummary(
-  scope: TokenUsageScope,
-  range: TokenUsageRange,
-  filteredDaily: TokenUsageDailyAggregate[],
-  filteredSessions: TokenUsageSession[],
-  projectIdentity: 'label' | 'key' = 'label'
-): TokenUsageSummary {
+export function buildAntigravityUsageSummary(
+  scope: AntigravityUsageScope,
+  range: AntigravityUsageRange,
+  filteredDaily: AntigravityUsageDailyAggregate[],
+  filteredSessions: AntigravityUsageSession[]
+): AntigravityUsageSummary {
   const totals = emptyTotals()
   let events = 0
   const byModel = new Map<string, number>()
@@ -52,13 +51,15 @@ export function buildTokenUsageSummary(
     events += row.eventCount
     const model = row.model ?? 'Unknown model'
     byModel.set(model, (byModel.get(model) ?? 0) + row.totalTokens)
-    const key = projectIdentity === 'key' ? row.projectKey : row.projectLabel
+    const key = row.projectKey
     projectLabels.set(key, row.projectLabel)
     byProject.set(key, (byProject.get(key) ?? 0) + row.totalTokens)
   }
   return {
     scope,
     range,
+    hasAnyAntigravityData: filteredDaily.length > 0 || filteredSessions.length > 0,
+    reasoningIncomplete: filteredDaily.some((row) => row.reasoningIncomplete),
     sessions: filteredSessions.length,
     events,
     ...totals,
@@ -67,10 +68,10 @@ export function buildTokenUsageSummary(
   }
 }
 
-export function buildTokenUsageDailyPoints(
-  filteredDaily: TokenUsageDailyAggregate[]
-): TokenUsageDailyPoint[] {
-  const byDay = new Map<string, TokenUsageDailyPoint>()
+export function buildAntigravityUsageDailyPoints(
+  filteredDaily: AntigravityUsageDailyAggregate[]
+): AntigravityUsageDailyPoint[] {
+  const byDay = new Map<string, AntigravityUsageDailyPoint>()
   for (const row of filteredDaily) {
     const existing = byDay.get(row.day) ?? { day: row.day, ...emptyTotals() }
     addTotals(existing, row)
@@ -79,13 +80,13 @@ export function buildTokenUsageDailyPoints(
   return [...byDay.values()].sort((left, right) => left.day.localeCompare(right.day))
 }
 
-export function buildTokenUsageBreakdownRows(
-  kind: TokenUsageBreakdownKind,
-  scope: TokenUsageScope,
-  filteredDaily: TokenUsageDailyAggregate[],
-  filteredSessions: TokenUsageSession[]
-): TokenUsageBreakdownRow[] {
-  const rows = new Map<string, TokenUsageBreakdownRow>()
+export function buildAntigravityUsageBreakdownRows(
+  kind: AntigravityUsageBreakdownKind,
+  scope: AntigravityUsageScope,
+  filteredDaily: AntigravityUsageDailyAggregate[],
+  filteredSessions: AntigravityUsageSession[]
+): AntigravityUsageBreakdownRow[] {
+  const rows = new Map<string, AntigravityUsageBreakdownRow>()
   for (const daily of filteredDaily) {
     const key = kind === 'model' ? (daily.model ?? 'unknown') : daily.projectKey
     const label = kind === 'model' ? (daily.model ?? 'Unknown model') : daily.projectLabel
@@ -115,10 +116,10 @@ export function buildTokenUsageBreakdownRows(
   return [...rows.values()].sort((left, right) => right.totalTokens - left.totalTokens)
 }
 
-export function buildTokenUsageRecentSessions(
-  filteredSessions: TokenUsageSession[],
+export function buildAntigravityUsageRecentSessions(
+  filteredSessions: AntigravityUsageSession[],
   limit = 10
-): TokenUsageSessionRow[] {
+): AntigravityUsageSessionRow[] {
   return filteredSessions.slice(0, limit).map((session) => ({
     sessionId: session.sessionId,
     lastActiveAt: session.lastTimestamp,

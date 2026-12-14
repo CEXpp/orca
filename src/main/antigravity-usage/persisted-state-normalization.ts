@@ -5,7 +5,7 @@ import type {
   AntigravityUsageDailyAggregate
 } from './types'
 
-const SCHEMA_VERSION = 16
+const SCHEMA_VERSION = 18
 
 export function getDefaultAntigravityUsageState(): AntigravityUsagePersistedState {
   return {
@@ -44,7 +44,7 @@ function calendarForZone(
   localTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
 ) {
   if (timeZone === localTimeZone) {
-    return formatLocalDay
+    return (date: Date) => formatLocalDay(date).padStart(10, '0')
   }
   if (typeof timeZone !== 'string') {
     return null

@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { expect, it, onTestFinished, vi } from 'vitest'
 import { formatLocalDay } from '../usage/reporting/range-query/usage-calendar-range'
 import { createTestUsageStoreHost } from '../usage/usage-store-host-test-fixture'
-import { aggregation } from './aggregation'
+import { createAccumulator } from './aggregation'
 import {
   getDefaultAntigravityUsageState,
   normalizeAntigravityUsageState
@@ -35,7 +35,7 @@ function event(sessionId: string, model: string, daysAgo: number, inputTokens = 
 }
 
 it('bounds the whole report across days before folding events or restoring a cache', () => {
-  const accumulator = aggregation.createAccumulator()
+  const accumulator = createAccumulator()
   accumulator.add(event('a', 'X', 0, Number.MAX_SAFE_INTEGER))
   const excess = event('a', 'X', 1, 1)
   expect(() => accumulator.add(excess)).toThrow(RangeError)
@@ -48,7 +48,7 @@ it('bounds the whole report across days before folding events or restoring a cac
     Number.MAX_SAFE_INTEGER
   )
 
-  const other = aggregation.createAccumulator()
+  const other = createAccumulator()
   other.add(excess)
   const additionalDay = other.finalize()
   state.sessions.push(...additionalDay.sessions)
@@ -57,7 +57,7 @@ it('bounds the whole report across days before folding events or restoring a cac
 })
 
 it('keeps the last complete report on its original calendar until a scan in the new zone', () => {
-  const accumulator = aggregation.createAccumulator()
+  const accumulator = createAccumulator()
   accumulator.add({
     ...event('a', 'X', 0),
     timestamp: '2026-04-25T02:00:00.000Z',
@@ -89,7 +89,7 @@ it('restores dated model membership and rejects a report missing its session bre
   onTestFinished(() => {
     vi.useRealTimers()
   })
-  const accumulator = aggregation.createAccumulator()
+  const accumulator = createAccumulator()
   for (const row of [
     event('a', 'Y', 0),
     event('a', 'X', 20),

@@ -1,6 +1,5 @@
-import { openOpenCodeDatabaseReadonly } from '../ai-vault/scanners/opencode/sqlite/session-scanner-opencode-sqlite-open'
-import { tableExists, columnExists } from '../opencode-usage/schema-helpers'
-import { isSqliteAvailable } from '../sqlite/sync-database'
+import { createHash } from 'node:crypto'
+import SyncDatabase, { isSqliteAvailable } from '../sqlite/sync-database'
 import { decodeMetadata, timestamp } from './database-metadata'
 import type { ConversationReadings, MeasuredCall } from './measured-calls'
 import { child, fields, textAt } from './usage-protobuf'
@@ -31,12 +30,16 @@ function unanimous(values: (string | null)[]) {
 // Metadata-only rows can date or identify a linked meter, but never produce events themselves.
 function linkDetails(steps: Map<number, MeasuredCall>, generation: MeasuredCall) {
   const linked = (generation.stepIndices ?? []).flatMap((i) => steps.get(i) ?? [])
-  if (!linked.length) {
+  const metadata = linked.filter((step) => !metered(step))
+  if (!metadata.length) {
     return
   }
-  if (linked.every((step) => !metered(step))) {
-    generation.timestamp ??= unanimous(linked.map((step) => step.timestamp))
-    generation.model ??= unanimous(linked.map((step) => step.model))
+  const date = unanimous(metadata.map((step) => step.timestamp))
+  if (!generation.timestamp) {
+    generation.linkedTimestamp = date ?? undefined
+  }
+  if (metadata.length === linked.length) {
+    generation.model ??= unanimous(metadata.map((step) => step.model))
   }
 }
 
@@ -44,9 +47,16 @@ export function readConversationDatabase(path: string): ConversationReadings {
   if (!isSqliteAvailable()) {
     throw new Error('SQLite is unavailable in this runtime')
   }
-  const db = openOpenCodeDatabaseReadonly(path)
+  const db = new SyncDatabase(path, { readonly: true, fileMustExist: true, timeout: 1500 })
+  const columns = (table: string) =>
+    new Set(
+      db
+        .prepare('SELECT name FROM pragma_table_info(?)')
+        .all(table)
+        .map((row) => row.name)
+    )
   try {
-    db.exec('BEGIN DEFERRED')
+    db.exec('PRAGMA query_only = ON; BEGIN DEFERRED')
     const calls: MeasuredCall[] = []
     const steps = new Map<number, MeasuredCall>()
     const details = new Map<number, MeasuredCall[]>()
@@ -55,11 +65,12 @@ export function readConversationDatabase(path: string): ConversationReadings {
       ['steps', 'metadata', 'step'],
       ['gen_metadata', 'data', 'generation']
     ] as const) {
-      if (!tableExists(db, table)) {
+      const schema = columns(table)
+      if (!schema.size) {
         continue
       }
       supported = true
-      const indexed = columnExists(db, table, 'idx')
+      const indexed = schema.has('idx')
       const rows = db.prepare(
         `SELECT ${column} AS blob, ${indexed ? 'idx' : 'NULL'} AS idx
          FROM ${table} WHERE ${column} IS NOT NULL ORDER BY ${indexed ? 'idx' : 'rowid'}`
@@ -83,6 +94,13 @@ export function readConversationDatabase(path: string): ConversationReadings {
           if (kind === 'generation') {
             linkDetails(steps, call)
           }
+          if (
+            [call.primary, ...call.attempts].some(
+              (r) => r && !r.responseId && !r.providerMessageId && !r.messageId
+            )
+          ) {
+            call.digest = createHash('sha256').update(binary(row.blob)).digest('hex')
+          }
           calls.push(call)
         }
       }
@@ -90,14 +108,14 @@ export function readConversationDatabase(path: string): ConversationReadings {
     for (const [index, rows] of details) {
       const step = steps.get(index)
       if (step && metered(step)) {
-        step.timestamp ??= fallbackDetail(rows, 'timestamp')
+        step.linkedTimestamp = fallbackDetail(rows, 'timestamp') ?? undefined
         step.model ??= fallbackDetail(rows, 'model')
       }
     }
     if (!supported) {
       throw new Error('Unrecognized Antigravity conversation schema')
     }
-    if (calls.some((call) => !call.timestamp) && tableExists(db, 'trajectory_metadata_blob')) {
+    if (calls.some((call) => !call.timestamp) && columns('trajectory_metadata_blob').has('data')) {
       for (const row of db
         .prepare('SELECT data FROM trajectory_metadata_blob WHERE data IS NOT NULL ORDER BY rowid')
         .iterate()) {
@@ -114,7 +132,7 @@ export function readConversationDatabase(path: string): ConversationReadings {
       }
     }
     const ancestors = new Set<string>()
-    if (tableExists(db, 'parent_references') && columnExists(db, 'parent_references', 'data')) {
+    if (columns('parent_references').has('data')) {
       for (const row of db
         .prepare('SELECT data FROM parent_references WHERE data IS NOT NULL')
         .iterate()) {

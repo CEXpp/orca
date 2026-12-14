@@ -8068,6 +8068,17 @@
           "f6b7c8d9e0": "Zurücksetzung des Abrechnungszeitraums",
           "a7b8c9d0e1": "Grok-Kontoeinstellungen"
         },
+        "MuseUsagePane": {
+          "title": "Erfassung der Muse-Nutzung",
+          "enableLabel": "Nutzungsanalyse für Muse aktivieren",
+          "disabledDescription": "Liest lokale Muse-Sitzungsprotokolle, um Statistiken zu Token, Modellen und Sitzungen anzuzeigen.",
+          "scopeAll": "Gesamte lokale Muse-Nutzung",
+          "optionsLabel": "Optionen zur Muse-Nutzung",
+          "refreshAriaLabel": "Muse-Nutzungsdaten aktualisieren",
+          "emptyMessage": "Bisher wurde keine lokale Muse-Nutzung in diesem Geltungsbereich gefunden.",
+          "noCostNote": "Muse-Sitzungsprotokolle erfassen Token, aber keine Kosten. Daher wird keine Kostenschätzung angezeigt.",
+          "recentSessionsDescription": "Neueste lokale Muse-Sitzungen in diesem Geltungsbereich."
+        },
         "usageFormatters": {
           "notScannedYet": "Noch nicht gescannt",
           "updatedAt": "Aktualisiert: {{time}}",
@@ -34311,7 +34322,6 @@
       "noCostNote": "Diese Ansicht zeigt den Tokenverbrauch ohne Kostenschätzung.",
       "title": "Erfassung der {{provider}}-Nutzung",
       "enableLabel": "Nutzungsanalyse für {{provider}} aktivieren",
-      "disabledDescription": "Liest lokale {{provider}}-Sitzungsprotokolle, um Statistiken zu Token, Modellen und Sitzungen anzuzeigen.",
       "scopeAll": "Gesamte lokale {{provider}}-Nutzung",
       "optionsLabel": "Optionen zur {{provider}}-Nutzung",
       "refreshAriaLabel": "{{provider}}-Nutzungsdaten aktualisieren",

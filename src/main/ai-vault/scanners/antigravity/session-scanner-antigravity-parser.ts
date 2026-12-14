@@ -193,7 +193,6 @@ function extractAntigravityUserRequest(content: string): string | null {
 
 const MAX_OPENING_PROMPT_READ_BYTES = 256 * 1024
 
-/** Read at most a bounded 256 KiB prefix through the first user prompt for legacy prompt-only history. */
 function handleOpeningPromptError(
   error: unknown,
   signal: AbortSignal | undefined,
@@ -214,35 +213,39 @@ function handleOpeningPromptError(
   return undefined
 }
 
+async function* openingPromptBytes(filePath: string, signal?: AbortSignal): AsyncGenerator<Buffer> {
+  const chunked = isAntigravityChunkTranscriptPath(filePath)
+  const files = chunked ? await listAntigravityChunkPaths(filePath, signal) : [filePath]
+  let remaining = MAX_OPENING_PROMPT_READ_BYTES
+  for (const file of files ?? []) {
+    throwIfAiVaultScanCancelled(signal)
+    if (chunked && !(await isRegularAntigravityChunkFile(file, signal))) {
+      throw new Error('Expected a regular Antigravity transcript chunk')
+    }
+    const stream = openTranscriptReadStream(file, { start: 0, end: remaining - 1 }, 'scan', signal)
+    try {
+      for await (const raw of stream) {
+        throwIfAiVaultScanCancelled(signal)
+        const chunk = typeof raw === 'string' ? Buffer.from(raw, 'utf8') : raw
+        const bytes = chunk.subarray(0, remaining)
+        remaining -= bytes.length
+        yield bytes
+        if (!remaining) {
+          return
+        }
+      }
+    } finally {
+      stream.destroy()
+    }
+  }
+}
+
 export async function readAntigravityOpeningPrompt(
   filePath: string,
   signal?: AbortSignal,
   onError?: () => void
 ): Promise<AiVaultSession['antigravityOpeningPrompt']> {
-  let targetPath = filePath
-  if (isAntigravityChunkTranscriptPath(filePath)) {
-    try {
-      const chunkPaths = await listAntigravityChunkPaths(filePath, signal)
-      if (!chunkPaths || chunkPaths.length === 0) {
-        return undefined
-      }
-      targetPath = chunkPaths[0]
-      if (!(await isRegularAntigravityChunkFile(targetPath, signal))) {
-        return undefined
-      }
-    } catch (error) {
-      return handleOpeningPromptError(error, signal, onError)
-    }
-  }
-  throwIfAiVaultScanCancelled(signal)
-  const stream = openTranscriptReadStream(
-    targetPath,
-    { start: 0, end: MAX_OPENING_PROMPT_READ_BYTES - 1 },
-    'scan',
-    signal
-  )
   const decoder = new StringDecoder('utf8')
-  let bytesRead = 0
   let carry = ''
   let linesRead = 0
   const extractLine = (
@@ -268,16 +271,8 @@ export async function readAntigravityOpeningPrompt(
     return { done: linesRead >= 128 }
   }
   try {
-    for await (const raw of stream) {
-      throwIfAiVaultScanCancelled(signal)
-      const chunk = typeof raw === 'string' ? Buffer.from(raw, 'utf8') : raw
-      const remaining = MAX_OPENING_PROMPT_READ_BYTES - bytesRead
-      if (remaining <= 0) {
-        break
-      }
-      const slice = chunk.length > remaining ? chunk.subarray(0, remaining) : chunk
-      bytesRead += slice.length
-      carry += decoder.write(slice)
+    for await (const bytes of openingPromptBytes(filePath, signal)) {
+      carry += decoder.write(bytes)
       let newlineIndex = carry.indexOf('\n')
       while (newlineIndex !== -1) {
         const line = carry.slice(0, newlineIndex)
@@ -288,9 +283,6 @@ export async function readAntigravityOpeningPrompt(
         }
         newlineIndex = carry.indexOf('\n')
       }
-      if (bytesRead >= MAX_OPENING_PROMPT_READ_BYTES) {
-        break
-      }
     }
     carry += decoder.end()
     if (carry.length > 0 && linesRead < 128) {
@@ -299,7 +291,5 @@ export async function readAntigravityOpeningPrompt(
     return undefined
   } catch (error) {
     return handleOpeningPromptError(error, signal, onError)
-  } finally {
-    stream.destroy()
   }
 }

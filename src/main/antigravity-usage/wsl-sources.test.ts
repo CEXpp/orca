@@ -1,18 +1,17 @@
-import { runProcess } from '@orca/process-host'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { tmpdir } from 'node:os'
 import { expect, it, onTestFinished } from 'vitest'
-import {
-  openCodeWslDatabaseProbe,
-  openCodeWslProbePaths
-} from '../ai-vault/scanners/opencode/reader-transport/opencode-wsl-database-probe'
+import Database from '../sqlite/sync-database'
+import { readWslDatabase } from './wsl-database'
+import { readConversationDatabase } from './conversation-database'
+import { parseWslUncPath } from '../../shared/file-access/wsl-paths'
 import { wslGeminiHomes } from './wsl-sources'
 
 it('admits a custom Gemini root only for a running distro and preserves Linux path case', () => {
   const homes = ['\\\\wsl.localhost\\Ubuntu\\home\\alice']
   const roots = wslGeminiHomes(homes, '//wsl$/UBUNTU/home/alice/Custom Gemini/')
-  expect(openCodeWslProbePaths(roots)('ubuntu')).toEqual([
+  expect(roots.map((path) => parseWslUncPath(path)?.linuxPath)).toEqual([
     '/home/alice/.gemini',
     '/home/alice/Custom Gemini'
   ])
@@ -24,24 +23,20 @@ it('admits a custom Gemini root only for a running distro and preserves Linux pa
   ])
 })
 
-it.skipIf(process.platform === 'win32')(
-  'prepares SQLite when the only database is under a custom home',
-  async () => {
-    const root = mkdtempSync(join(tmpdir(), 'orca-agy-wsl-'))
-    onTestFinished(() => rmSync(root, { recursive: true, force: true }))
-    const home = join(root, 'Custom Gemini')
-    const directory = join(home, 'antigravity-cli', 'conversations')
-    mkdirSync(directory, { recursive: true })
-    writeFileSync(join(directory, 'session.db'), '')
-    const paths = openCodeWslProbePaths(
-      wslGeminiHomes([`//wsl$/Ubuntu${root}`], `//wsl$/Ubuntu${home}`)
-    )('ubuntu')
-    const probe = openCodeWslDatabaseProbe(paths, false)
-    const result = await runProcess({
-      program: '/bin/sh',
-      args: ['-c', probe.script ?? '', '--', ...(probe.args ?? [])]
-    })
-    expect(result.code).toBe(0)
-    expect(result.stdout).toBe('present')
+it('reads the committed WAL with its database and refuses an active rollback journal', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'orca-agy-wal-'))
+  onTestFinished(() => rmSync(dir, { recursive: true, force: true }))
+  const path = join(dir, 'conversation.db')
+  const db = new Database(path)
+  try {
+    db.exec(
+      "PRAGMA journal_mode=WAL; CREATE TABLE steps(idx INTEGER PRIMARY KEY,metadata BLOB); INSERT INTO steps VALUES(1,X'4a0510285a0161')"
+    )
+    const data = await readWslDatabase(path, readConversationDatabase)
+    expect(data.calls).toMatchObject([{ primary: { responseId: 'a', inputTokens: 40 } }])
+    writeFileSync(`${path}-journal`, 'active')
+    await expect(readWslDatabase(path, readConversationDatabase)).rejects.toThrow('not ready')
+  } finally {
+    db.close()
   }
-)
+})

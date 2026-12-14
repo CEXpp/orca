@@ -19452,6 +19452,17 @@
           "7765a4c3e1": "n/d",
           "247c93ca92": "• preço inferido"
         },
+        "MuseUsagePane": {
+          "title": "Acompanhamento de uso do Muse",
+          "enableLabel": "Ativar análise de uso do Muse",
+          "disabledDescription": "Lê registros de sessões locais do Muse para mostrar estatísticas de tokens, modelos e sessões.",
+          "scopeAll": "Todo o uso local do Muse",
+          "optionsLabel": "Opções de uso do Muse",
+          "refreshAriaLabel": "Atualizar uso do Muse",
+          "emptyMessage": "Nenhum uso local do Muse encontrado ainda neste escopo.",
+          "noCostNote": "Os registros de sessões do Muse registram tokens, mas não custos, por isso nenhuma estimativa de custo é exibida.",
+          "recentSessionsDescription": "Sessões locais mais recentes do Muse neste escopo."
+        },
         "usageFormatters": {
           "notScannedYet": "Ainda não escaneado",
           "updatedAt": "Atualizado em {{time}}",
@@ -34900,7 +34911,6 @@
       "noCostNote": "Esta visualização mostra o uso de tokens sem estimativa de custo.",
       "title": "Acompanhamento de uso do {{provider}}",
       "enableLabel": "Ativar análise de uso do {{provider}}",
-      "disabledDescription": "Lê registros de sessões locais do {{provider}} para mostrar estatísticas de tokens, modelos e sessões.",
       "scopeAll": "Todo o uso local do {{provider}}",
       "optionsLabel": "Opções de uso do {{provider}}",
       "refreshAriaLabel": "Atualizar uso do {{provider}}",

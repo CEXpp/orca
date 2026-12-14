@@ -88,9 +88,8 @@ export function UsageOverviewPane({
   useUsageObservation(observeCodexUsage)
   useUsageObservation(observeOpenCodeUsage)
   useUsageObservation(observeMuseUsage)
-  useUsageObservation(observeAntigravityUsage, supportsAntigravity)
+  useUsageObservation(observeAntigravityUsage, supportsAntigravity || supportUnknown)
 
-  // A manual read can reach the host even after its capability probe failed.
   const showAntigravity =
     supportsAntigravity || (supportUnknown && !!(antigravityScanState || antigravityFailure))
   const overview = useMemo(

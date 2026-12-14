@@ -6,7 +6,7 @@ import {
 } from '../../shared/file-access/wsl-paths'
 import type { AntigravityWslRequest, AntigravityWslSources } from '../usage/usage-store-host'
 
-/** Only resolved, running distros may contribute a custom root or start a reader. */
+/** Only resolved, running distros may contribute a custom root. */
 export function wslGeminiHomes(homes: readonly string[], configured: string | undefined): string[] {
   const extra =
     configured &&
@@ -31,7 +31,7 @@ export async function readAntigravityWslSources(
 ): Promise<AntigravityWslSources> {
   signal.throwIfAborted()
   if (process.platform !== 'win32') {
-    return { confirmed: true, geminiHomes: [], readers: [] }
+    return { confirmed: true, geminiHomes: [] }
   }
   const { readRunningWslHomeDirsUnlessStopped } =
     await import('../wsl/discovery/wsl-home-unless-stopped')
@@ -55,11 +55,5 @@ export async function readAntigravityWslSources(
       signal.throwIfAborted()
     }
   }
-  if (!geminiHomes.length) {
-    return { confirmed, geminiHomes, readers: [], unregisteredDistros }
-  }
-  const { prepareOpenCodeWslReaders } =
-    await import('../ai-vault/scanners/opencode/reader-transport/opencode-wsl-runtime-preparation')
-  const readers = await prepareOpenCodeWslReaders(homes, geminiHomes, { ...request, signal })
-  return { confirmed, geminiHomes, readers, unregisteredDistros }
+  return { confirmed, geminiHomes, unregisteredDistros }
 }

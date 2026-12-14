@@ -7073,6 +7073,17 @@
           "f6b7c8d9e0": "计费周期重置",
           "a7b8c9d0e1": "Grok 账户设置"
         },
+        "MuseUsagePane": {
+          "title": "Muse 使用情况跟踪",
+          "enableLabel": "启用 Muse 使用情况分析",
+          "disabledDescription": "读取本地 Muse 会话日志以显示token、模型和会话统计信息",
+          "scopeAll": "所有本地 Muse 使用情况",
+          "optionsLabel": "Muse 使用情况选项",
+          "refreshAriaLabel": "刷新 Muse 使用情况",
+          "emptyMessage": "尚未找到此范围内的本地 Muse 使用情况",
+          "noCostNote": "Muse 会话日志只记录token而不记录费用，因此不显示费用估算",
+          "recentSessionsDescription": "此范围内最近的本地 Muse 会话"
+        },
         "usageFormatters": {
           "notScannedYet": "尚未扫描",
           "updatedAt": "更新于 {{time}}",
@@ -34314,7 +34325,6 @@
       "noCostNote": "此处显示 token 用量，不估算费用。",
       "title": "{{provider}} 使用情况跟踪",
       "enableLabel": "启用 {{provider}} 使用情况分析",
-      "disabledDescription": "读取本地 {{provider}} 会话日志以显示token、模型和会话统计信息",
       "scopeAll": "所有本地 {{provider}} 使用情况",
       "optionsLabel": "{{provider}} 使用情况选项",
       "refreshAriaLabel": "刷新 {{provider}} 使用情况",

@@ -10,8 +10,6 @@ import {
   OPENCODE_SQLITE_RESPONSE_MAX_BYTES
 } from './session-scanner-opencode-sqlite-process-framing'
 
-import { createUsagePageReader } from './session-scanner-opencode-sqlite-usage-pages'
-
 export type OpenCodeSqliteProcessOptions = {
   executable: string
   args: readonly string[]
@@ -39,16 +37,8 @@ function createProcessTransport(options: OpenCodeSqliteProcessOptions): WorkerRe
       events.emit('error', error)
     }
   }
-  let readUsage: ReturnType<typeof createUsagePageReader> | undefined
   const decode = createOpenCodeSqliteLineDecoder(OPENCODE_SQLITE_RESPONSE_MAX_BYTES, (line) => {
-    let response: unknown = JSON.parse(line)
-    if (readUsage) {
-      response = readUsage(response)
-      if (!response) {
-        return
-      }
-      readUsage = undefined
-    }
+    const response: unknown = JSON.parse(line)
     if (
       typeof response !== 'object' ||
       response === null ||
@@ -88,16 +78,6 @@ function createProcessTransport(options: OpenCodeSqliteProcessOptions): WorkerRe
     postMessage(request: unknown): void {
       if (retired || child.stdin.destroyed) {
         throw new Error('OpenCode SQLite reader process is unavailable.')
-      }
-      if (
-        request &&
-        typeof request === 'object' &&
-        'kind' in request &&
-        request.kind === 'antigravity-usage' &&
-        'id' in request &&
-        typeof request.id === 'number'
-      ) {
-        readUsage = createUsagePageReader(request.id)
       }
       child.stdin.write(encodeOpenCodeSqliteFrame(request, OPENCODE_SQLITE_REQUEST_MAX_BYTES))
     },

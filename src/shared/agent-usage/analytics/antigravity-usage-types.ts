@@ -1,33 +1,66 @@
-import type {
-  TokenUsageRange,
-  TokenUsageScope,
-  TokenUsageBreakdownKind,
-  TokenUsageSnapshot,
-  TokenUsageScanState,
-  TokenUsageSummary,
-  TokenUsageBreakdownRow,
-  TokenUsageSessionRow,
-  TokenUsageDailyPoint
-} from './token-usage-types'
+export type AntigravityUsageScope = 'orca' | 'all'
+export type AntigravityUsageRange = '7d' | '30d' | '90d' | 'all'
+export type AntigravityUsageBreakdownKind = 'model' | 'project'
 
-export type AntigravityUsageRange = TokenUsageRange
-export type AntigravityUsageScope = TokenUsageScope
-export type AntigravityUsageBreakdownKind = TokenUsageBreakdownKind
 export type AntigravityUsageCoverage = {
   logSessions: number
   conflicts: number
   undated: number
 }
-export type AntigravityUsageSnapshot = TokenUsageSnapshot<'hasAnyAntigravityData'> & {
+export type AntigravityUsageScanState = {
+  hasAnyAntigravityData: boolean
+  coverage?: AntigravityUsageCoverage
+  enabled: boolean
+  isScanning: boolean
+  lastScanStartedAt: number | null
+  lastScanCompletedAt: number | null
+  lastScanError: string | null
+}
+
+type AntigravityUsageTokenTotals = {
+  inputTokens: number
+  /** Subset of `inputTokens`, including cache reads. */
+  cachedInputTokens: number
+  outputTokens: number
+  /** Reasoning tokens are already included in `outputTokens`. */
+  reasoningOutputTokens: number
+  totalTokens: number
+}
+
+export type AntigravityUsageSummary = AntigravityUsageTokenTotals & {
+  hasAnyAntigravityData: boolean
+  reasoningIncomplete?: boolean
+  scope: AntigravityUsageScope
+  range: AntigravityUsageRange
+  sessions: number
+  events: number
+  topModel: string | null
+  topProject: string | null
+}
+
+export type AntigravityUsageDailyPoint = AntigravityUsageTokenTotals & { day: string }
+
+export type AntigravityUsageBreakdownRow = AntigravityUsageTokenTotals & {
+  key: string
+  label: string
+  sessions: number
+  events: number
+}
+
+export type AntigravityUsageSessionRow = AntigravityUsageTokenTotals & {
+  sessionId: string
+  lastActiveAt: string
+  durationMinutes: number
+  projectLabel: string
+  model: string | null
+  events: number
+}
+
+export type AntigravityUsageSnapshot = {
   scanState: AntigravityUsageScanState
   summary: AntigravityUsageSummary
+  daily: AntigravityUsageDailyPoint[]
+  modelBreakdown: AntigravityUsageBreakdownRow[]
+  projectBreakdown: AntigravityUsageBreakdownRow[]
+  recentSessions: AntigravityUsageSessionRow[]
 }
-export type AntigravityUsageScanState = TokenUsageScanState &
-  Record<'hasAnyAntigravityData', boolean> & { coverage?: AntigravityUsageCoverage }
-export type AntigravityUsageSummary = TokenUsageSummary &
-  Record<'hasAnyAntigravityData', boolean> & {
-    reasoningIncomplete?: boolean
-  }
-export type AntigravityUsageBreakdownRow = TokenUsageBreakdownRow
-export type AntigravityUsageSessionRow = TokenUsageSessionRow
-export type AntigravityUsageDailyPoint = TokenUsageDailyPoint

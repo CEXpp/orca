@@ -1,13 +1,15 @@
 import { waitForPromiseWithSignal } from '../../shared/concurrency/abort-signal-reason'
-import { alignHistoryRoots, conversationCwd, historyPathKey } from './conversation-workspaces'
 import {
-  openCodeWslPath,
-  openCodeWslClient
-} from '../ai-vault/scanners/opencode/reader-transport/session-scanner-opencode-wsl-client'
+  alignHistoryRoots,
+  conversationCwd,
+  historyPathKey,
+  inferSelectedWorkspace
+} from './conversation-workspaces'
+import { parseWslUncPath } from '../../shared/file-access/wsl-paths'
+import { readWslDatabase } from './wsl-database'
 import { dirname, join, sep } from 'node:path'
 import type { UsageScanWorktreeRef } from '../usage/provider-lifecycle/usage-provider-contract'
-import { attributeUsageEvent } from '../usage/worktree-attribution/usage-event-attribution'
-import { createUsageWorktreeResolver } from '../usage/worktree-attribution/usage-worktree-resolver'
+import { createUsageWorktreeResolver } from './workspace-attribution'
 import {
   UsageScanReadBudget,
   createUsageScanCheckpointClock
@@ -21,10 +23,10 @@ import {
   type Source
 } from './conversation-sources'
 import { readConversationDatabase } from './conversation-database'
-import { validCall, type ConversationReadings } from './measured-calls'
-import { conversationUsage, sourcePriority, hasDatedUsage } from './conversation-links'
+import type { ConversationReadings } from './measured-calls'
+import { sourcePriority, hasDatedUsage, selectConversationSources } from './conversation-links'
 import { readTranscript } from './transcript'
-import { aggregation } from './aggregation'
+import { aggregateUsage } from './aggregation'
 
 export type { CachedConversation } from './conversation-sources'
 
@@ -33,12 +35,9 @@ type ReadOptions = { budget: UsageScanReadBudget; force: boolean; signal?: Abort
 async function readSource(
   source: Source,
   cached: CachedConversation | undefined,
+  stamp: NonNullable<Awaited<ReturnType<typeof fingerprint>>>,
   { budget, force, signal }: ReadOptions
-): Promise<CachedConversation | null> {
-  const stamp = await fingerprint(source, signal)
-  if (!stamp) {
-    return null
-  }
+): Promise<CachedConversation> {
   if (
     !force &&
     cached &&
@@ -52,11 +51,10 @@ async function readSource(
   ) {
     return { ...cached, ...source }
   }
-  const wsl = source.database ? openCodeWslPath(source.path) : null
+  const wsl = source.database && process.platform === 'win32' ? parseWslUncPath(source.path) : null
   let readings: ConversationReadings
   if (wsl) {
-    const client = await openCodeWslClient(wsl.distro, source.path, signal)
-    readings = await client.readAntigravityUsage(wsl.linuxPath, signal)
+    readings = await readWslDatabase(source.path, readConversationDatabase, signal)
   } else if (source.database) {
     readings = readConversationDatabase(source.path)
   } else {
@@ -67,52 +65,36 @@ async function readSource(
   return { ...source, ...stamp, ...readings }
 }
 
-function validSnapshot(entry: CachedConversation) {
-  return (
-    !!entry &&
-    typeof entry.path === 'string' &&
-    typeof entry.root === 'string' &&
-    typeof entry.id === 'string' &&
-    typeof entry.database === 'boolean' &&
-    (entry.cwd === null || typeof entry.cwd === 'string') &&
-    [entry.mtimeMs, entry.walMtimeMs].every(
-      (value) => Number.isFinite(value) && Math.abs(value) <= 8.64e15
-    ) &&
-    [entry.size, entry.walSize].every((value) => Number.isSafeInteger(value) && value >= 0) &&
-    (entry.fileIdentity === undefined || typeof entry.fileIdentity === 'string') &&
-    (entry.incomplete === undefined || typeof entry.incomplete === 'boolean') &&
-    (entry.failedRead === undefined || typeof entry.failedRead === 'boolean') &&
-    Array.isArray(entry.ancestorIds) &&
-    entry.ancestorIds.every((id) => typeof id === 'string') &&
-    Array.isArray(entry.calls) &&
-    entry.calls.every(validCall)
-  )
-}
-
 type SourceRead =
   | { status: 'complete'; record: CachedConversation }
-  | { status: 'partial'; record?: CachedConversation; observed?: CachedConversation }
+  | { status: 'partial'; record?: CachedConversation; observedMtimeMs?: number }
 
 async function readCandidate(
   source: Source,
   cached: CachedConversation | undefined,
   options: ReadOptions
 ): Promise<SourceRead> {
+  let observedMtimeMs: number | undefined
   try {
-    const record = await readSource(source, cached, options)
-    if (record && !record.incomplete) {
+    const stamp = await fingerprint(source, options.signal)
+    if (!stamp) {
+      return { status: 'partial', record: cached }
+    }
+    observedMtimeMs = stamp.mtimeMs
+    const record = await readSource(source, cached, stamp, options)
+    if (!record.incomplete) {
       return { status: 'complete', record }
     }
     return {
       status: 'partial',
-      record: cached && !cached.incomplete ? cached : (record ?? cached),
-      observed: record ?? undefined
+      record: cached && !cached.incomplete ? cached : record,
+      observedMtimeMs
     }
   } catch {
     // Discovery saw this source. Even ENOENT here can be a replacement in progress.
     options.signal?.throwIfAborted()
   }
-  return { status: 'partial', record: cached }
+  return { status: 'partial', record: cached, observedMtimeMs }
 }
 
 async function readWithFallback(
@@ -139,14 +121,22 @@ async function readWithFallback(
       ? backup
       : { status: 'partial', record: last && hasDatedUsage(last) ? last : undefined }
   const { record } = candidate
-  const prior = primary.record
-  const observed = primary.observed
+  // The last complete snapshot may be keyed by the chunk directory, not the primary file.
+  const prior =
+    primary.record && !primary.record.incomplete
+      ? primary.record
+      : last && !last.incomplete && hasDatedUsage(last)
+        ? last
+        : primary.record
+  if (primary.observedMtimeMs === undefined) {
+    return { status: 'partial', record: prior ?? record }
+  }
   if (
     !record ||
-    (observed && record.mtimeMs < observed.mtimeMs) ||
+    record.mtimeMs < primary.observedMtimeMs ||
     (prior && (record.mtimeMs < prior.mtimeMs || (!prior.incomplete && record.incomplete)))
   ) {
-    return primary
+    return { status: 'partial', record: prior }
   }
   return candidate
 }
@@ -163,12 +153,12 @@ export async function scanAntigravityUsage(
 ) {
   const unavailable = new Set(unavailableSlotParents)
   const due = createUsageScanCheckpointClock()
-  const remaining = await discoverSources(roots, {
+  const { sources: remaining, promptLookups } = await discoverSources(roots, {
     unavailable,
     signal,
     onProgress: () => progress(0)
   })
-  const cached = alignHistoryRoots(previous.filter(validSnapshot), roots, unregisteredDistros)
+  const cached = alignHistoryRoots(previous, roots, unregisteredDistros)
   const listed = new Set([...listedSlotParents].map(historyPathKey))
   const pastWorkspaces = new Map<string, string>()
   const offline = new Set<string>()
@@ -211,7 +201,8 @@ export async function scanAntigravityUsage(
   }
 
   for (const [id, sources] of remaining) {
-    const workspaces = new Map<string, string | null>()
+    const workspaces = new Map<string, string | null | undefined>()
+    const records: CachedConversation[] = []
     let hasDatabase = false
     for (const source of sources.sort(sourcePriority)) {
       signal?.throwIfAborted()
@@ -229,22 +220,38 @@ export async function scanAntigravityUsage(
       }
       if (record.calls.length && !isOffline) {
         if (!workspaces.has(source.root)) {
-          let cwd = await conversationCwd(source, signal)
-          if (cwd === undefined) {
-            unavailable.add(source.path)
-            const key = join(record.root, record.id)
-            cwd = cached.get(record.path)?.cwd ?? pastWorkspaces.get(key) ?? null
-          }
-          workspaces.set(source.root, cwd)
+          workspaces.set(source.root, await conversationCwd(source, signal))
         }
-        record = { ...record, cwd: workspaces.get(source.root) ?? null }
+        let cwd = workspaces.get(source.root)
+        if (cwd === undefined) {
+          unavailable.add(source.path)
+          cwd =
+            cached.get(record.path)?.cwd ?? pastWorkspaces.get(join(record.root, record.id)) ?? null
+        }
+        record = { ...record, cwd: cwd ?? (result?.status === 'partial' ? record.cwd : null) }
       }
       if (unavailable.has(source.path)) {
         record = { ...record, failedRead: true }
       }
       current.set(record.path, record)
+      records.push(record)
       if (record.database && hasDatedUsage(record)) {
         hasDatabase = true
+      }
+    }
+    for (const selected of selectConversationSources(records)) {
+      const failed = await inferSelectedWorkspace(
+        selected,
+        sources,
+        promptLookups,
+        offline,
+        fallbackChunks,
+        signal
+      )
+      if (failed) {
+        unavailable.add(failed.path)
+        failed.failedRead = true
+        failed.cwd = pastWorkspaces.get(join(failed.root, id)) ?? null
       }
     }
     remaining.delete(id)
@@ -254,45 +261,18 @@ export async function scanAntigravityUsage(
     }
   }
 
-  const { owned, coverage } = conversationUsage(current.values(), signal)
-  const reportTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
-  const accumulator = aggregation.createAccumulator()
-  // Only finalize after copies have supplied any missing model, time or reasoning.
-  for (const { call, sessionId, cwd } of owned) {
-    const timestamp = call.timestamp ?? call.trajectoryTimestamp
-    if (!timestamp) {
-      coverage.undated++
-      continue
-    }
-    const event = attributeUsageEvent(
-      {
-        ...call,
-        timestamp,
-        sessionId,
-        cwd,
-        reasoningIncomplete: call.reasoningOutputTokens === null && call.outputTokens > 0,
-        reasoningOutputTokens: call.reasoningOutputTokens ?? call.knownReasoning,
-        totalTokens: call.inputTokens + call.outputTokens
-      },
-      resolver
-    )
-    if (event) {
-      accumulator.add(event)
-    }
-  }
+  const report = aggregateUsage(current.values(), resolver, signal)
   const failedWslDistros = new Set<string>()
   for (const path of unavailable) {
-    const wsl = openCodeWslPath(path)
+    const wsl = parseWslUncPath(path)
     if (wsl) {
       failedWslDistros.add(wsl.distro.toLowerCase())
     }
   }
   return {
-    ...accumulator.finalize(),
-    reportTimeZone,
+    ...report,
     failedWslDistros: [...failedWslDistros],
     sources: [...current.values()],
-    coverage,
     incomplete: unavailable.size > 0,
     wslReadFailed: failedWslDistros.size > 0
   }

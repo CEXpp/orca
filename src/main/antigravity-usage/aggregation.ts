@@ -1,3 +1,7 @@
+import { attributeUsageEvent } from '../usage/worktree-attribution/usage-event-attribution'
+import { conversationUsage } from './conversation-links'
+import type { CachedConversation } from './conversation-sources'
+import { cwdProjectKey, type UsageWorktreeResolver } from './workspace-attribution'
 import { createUsageEventAggregation } from '../usage/rollups/usage-event-aggregation'
 import type {
   UsageAttributedEventFields,
@@ -25,7 +29,7 @@ const rollups = createUsageEventAggregation<Event, AntigravityUsageMetric>({
 })
 
 // Day and project are the two filters that can split a session.
-function createAccumulator() {
+export function createAccumulator() {
   const groups = new Map<string, ReturnType<typeof rollups.createAccumulator>>()
   let totalTokens = 0
   function add(event: Event) {
@@ -74,4 +78,40 @@ export function combineSessions(parts: AntigravityUsageSession[]) {
   return rollups.finalizeSessions(bySession)
 }
 
-export const aggregation = { createAccumulator }
+export function aggregateUsage(
+  sources: Iterable<CachedConversation>,
+  resolver: UsageWorktreeResolver,
+  signal?: AbortSignal
+) {
+  const { owned, coverage } = conversationUsage(sources, signal)
+  const reportTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
+  const accumulator = createAccumulator()
+  // Only finalize after copies have supplied any missing model, time or reasoning.
+  for (const { call, sessionId, cwd } of owned) {
+    const timestamp = call.timestamp ?? call.trajectoryTimestamp
+    if (!timestamp) {
+      coverage.undated++
+      continue
+    }
+    const event = attributeUsageEvent(
+      {
+        ...call,
+        timestamp,
+        sessionId,
+        cwd,
+        reasoningIncomplete: call.reasoningOutputTokens === null && call.outputTokens > 0,
+        reasoningOutputTokens: call.reasoningOutputTokens ?? 0,
+        totalTokens: call.inputTokens + call.outputTokens
+      },
+      resolver
+    )
+    if (event) {
+      event.day = event.day.padStart(10, '0')
+      if (cwd && !event.worktreeId) {
+        event.projectKey = `cwd:${cwdProjectKey(cwd)}`
+      }
+      accumulator.add(event)
+    }
+  }
+  return { ...accumulator.finalize(), reportTimeZone, coverage }
+}

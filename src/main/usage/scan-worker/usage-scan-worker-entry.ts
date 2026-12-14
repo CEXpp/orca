@@ -1,4 +1,3 @@
-import { configureOpenCodeWslReaders } from '../../ai-vault/scanners/opencode/reader-transport/session-scanner-opencode-wsl-client'
 import { scanAntigravityUsage, type CachedConversation } from '../../antigravity-usage/scanner'
 import { conversationRoots } from '../../antigravity-usage/conversation-sources'
 import { parentPort } from 'node:worker_threads'
@@ -140,7 +139,6 @@ async function runScan(
     case 'antigravity': {
       const { signal } = request
       signal.throwIfAborted()
-      configureOpenCodeWslReaders(request.wsl.readers)
       // Raw meter readings are attributed against the current worktrees on every scan.
       const sourceCache = { ...request.sourceCache, worktreeFingerprint: null }
       const result = await scanAntigravityUsage(
@@ -150,14 +148,13 @@ async function runScan(
         request.worktrees,
         await readUsageSourceCache<CachedConversation>(sourceCache),
         onFilesScanned,
-        (sources) =>
-          checkpointSourceCache(() => writeUsageSourceCache(sourceCache, sources, signal), signal),
+        (sources) => checkpointSourceCache(() => writeUsageSourceCache(sourceCache, sources)),
         request.force,
         signal,
         request.wsl.unregisteredDistros
       )
       signal.throwIfAborted()
-      await persistSourceCache(sourceCache, result.sources, signal)
+      await persistSourceCache(sourceCache, result.sources)
       signal.throwIfAborted()
       return {
         operation: 'scan',
@@ -191,14 +188,10 @@ async function runScan(
 }
 
 // A failed checkpoint only costs resume progress; the scan keeps going.
-async function checkpointSourceCache(
-  write: () => Promise<void>,
-  signal?: AbortSignal
-): Promise<void> {
+async function checkpointSourceCache(write: () => Promise<void>): Promise<void> {
   try {
     await write()
   } catch (error) {
-    signal?.throwIfAborted()
     console.warn('[usage-scan] Could not checkpoint the per-source usage cache:', error)
   }
 }
@@ -206,13 +199,11 @@ async function checkpointSourceCache(
 // Cache persistence failure must not fail a successful scan; next time it starts colder.
 async function persistSourceCache(
   sourceCache: UsageSourceCacheRef,
-  sources: readonly unknown[],
-  signal?: AbortSignal
+  sources: readonly unknown[]
 ): Promise<void> {
   try {
-    await writeUsageSourceCache(sourceCache, sources, signal)
+    await writeUsageSourceCache(sourceCache, sources)
   } catch (error) {
-    signal?.throwIfAborted()
     console.warn('[usage-scan] Could not persist the per-source usage cache:', error)
   }
 }

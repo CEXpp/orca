@@ -8071,6 +8071,17 @@
           "f6b7c8d9e0": "計費週期重設",
           "a7b8c9d0e1": "Grok 帳戶設定"
         },
+        "MuseUsagePane": {
+          "title": "Muse 用量追蹤",
+          "enableLabel": "啟用 Muse 用量分析",
+          "disabledDescription": "讀取本機 Muse 工作階段記錄，顯示 Token、模型與工作階段統計。",
+          "scopeAll": "所有本機 Muse 用量",
+          "optionsLabel": "Muse 用量選項",
+          "refreshAriaLabel": "重新整理 Muse 用量",
+          "emptyMessage": "此範圍目前沒有本機 Muse 用量資料。",
+          "noCostNote": "Muse 工作階段記錄包含 Token 數量，但不包含費用，因此不顯示費用估計。",
+          "recentSessionsDescription": "此範圍內最近的本機 Muse 工作階段。"
+        },
         "usageFormatters": {
           "notScannedYet": "尚未掃描",
           "updatedAt": "更新於 {{time}}",
@@ -34323,7 +34334,6 @@
       "noCostNote": "此處顯示 Token 用量，不估算費用。",
       "title": "{{provider}} 用量追蹤",
       "enableLabel": "啟用 {{provider}} 用量分析",
-      "disabledDescription": "讀取本機 {{provider}} 工作階段記錄，顯示 Token、模型與工作階段統計。",
       "scopeAll": "所有本機 {{provider}} 用量",
       "optionsLabel": "{{provider}} 用量選項",
       "refreshAriaLabel": "重新整理 {{provider}} 用量",

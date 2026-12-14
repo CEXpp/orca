@@ -1,5 +1,5 @@
 import { defineFixture } from '../../component-fixtures/component-fixture'
-import { TokenUsagePane } from './TokenUsagePane'
+import { AntigravityUsagePane } from './AntigravityUsagePane'
 
 const totals = {
   inputTokens: 8050,
@@ -51,5 +51,5 @@ export const antigravity = defineFixture({
       }
     ]
   },
-  render: () => <TokenUsagePane provider="Antigravity" />
+  render: () => <AntigravityUsagePane />
 })

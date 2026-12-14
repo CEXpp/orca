@@ -1,4 +1,3 @@
-import type { UsageWorktreeCatalog } from '../usage-store-host'
 import type { AgentTokenDay } from '../reporting/token-usage/agent-token-usage'
 import type { AgentTokenProvider } from '../../../shared/telemetry/schemas/telemetry-agent-token-usage-schema'
 import type { UsageScanWorktreeRef } from './usage-provider-contract'
@@ -23,13 +22,6 @@ export type UsageProviderStoreState<SourceKey extends string> = {
   scanState: UsageProviderScanState
 } & Record<SourceKey, unknown[]>
 
-export type ActiveUsageScan = {
-  signal: AbortSignal
-  force: boolean
-  promise: Promise<void>
-  preview: PromiseWithResolvers<void> | null
-}
-
 export type UsageProviderStoreLifecycleConfig<
   SourceKey extends string,
   State extends UsageProviderStoreState<SourceKey>,
@@ -53,15 +45,10 @@ export type UsageProviderStoreLifecycleConfig<
     provider: AgentTokenProvider
     selectDays: (state: State) => AgentTokenDay[]
   }
-  readCatalog?: (force: boolean) => Promise<UsageWorktreeCatalog>
-  forceRereadsSources?: boolean
-  publishesScanPreview?: boolean
   scan: (
     worktrees: UsageScanWorktreeRef[],
-    sourceCache: UsageSourceCacheRef,
-    signal: AbortSignal,
-    force: boolean
-  ) => Promise<Pick<State, 'sessions' | 'dailyAggregates'> & { applyMetadata?: () => void }>
+    sourceCache: UsageSourceCacheRef
+  ) => Promise<Pick<State, 'sessions' | 'dailyAggregates'>>
   splitCacheFile: (request: UsageCacheSplitRequest) => Promise<UsageCacheSplitResult>
 }
 

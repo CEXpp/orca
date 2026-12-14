@@ -7073,6 +7073,17 @@
           "f6b7c8d9e0": "請求期間のリセット",
           "a7b8c9d0e1": "Grok アカウント設定"
         },
+        "MuseUsagePane": {
+          "title": "Muse 使用状況のトラッキング",
+          "enableLabel": "Muse の使用状況分析を有効にする",
+          "disabledDescription": "ローカルの Muse セッションログを読み取り、トークン、モデル、セッションの統計を表示します。",
+          "scopeAll": "ローカルの Muse 使用状況すべて",
+          "optionsLabel": "Muse 使用状況のオプション",
+          "refreshAriaLabel": "Muse の使用状況を更新",
+          "emptyMessage": "このスコープではローカルの Muse 使用状況がまだ見つかりません。",
+          "noCostNote": "Muse のセッションログにはトークンは記録されますがコストは記録されないため、コストの見積もりは表示されません。",
+          "recentSessionsDescription": "このスコープ内の最新のローカル Muse セッション。"
+        },
         "usageFormatters": {
           "notScannedYet": "未スキャン",
           "updatedAt": "更新: {{time}}",
@@ -34314,7 +34325,6 @@
       "noCostNote": "ここではトークン使用量を表示し、費用の見積もりは表示しません。",
       "title": "{{provider}} 使用状況のトラッキング",
       "enableLabel": "{{provider}} の使用状況分析を有効にする",
-      "disabledDescription": "ローカルの {{provider}} セッションログを読み取り、トークン、モデル、セッションの統計を表示します。",
       "scopeAll": "ローカルの {{provider}} 使用状況すべて",
       "optionsLabel": "{{provider}} 使用状況のオプション",
       "refreshAriaLabel": "{{provider}} の使用状況を更新",

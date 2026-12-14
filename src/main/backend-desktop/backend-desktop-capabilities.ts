@@ -91,18 +91,11 @@ export function createBackendDesktopCapabilities(
       return claudeProfileTranscriptDirs()
     }
     if (method === 'usage.antigravityWslSources') {
-      if (
-        !params ||
-        typeof params !== 'object' ||
-        !('waitForReady' in params) ||
-        !('force' in params)
-      ) {
+      if (!params || typeof params !== 'object') {
         throw new Error('Invalid Antigravity WSL source request.')
       }
       return readAntigravityWslSources(
         {
-          waitForReady: params.waitForReady === true,
-          force: params.force === true,
           retryDistros:
             'retryDistros' in params && Array.isArray(params.retryDistros)
               ? params.retryDistros.filter((distro): distro is string => typeof distro === 'string')

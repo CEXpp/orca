@@ -7832,6 +7832,17 @@
           "f6b7c8d9e0": "Réinitialisation de la période de facturation",
           "a7b8c9d0e1": "Paramètres du compte Grok"
         },
+        "MuseUsagePane": {
+          "title": "Suivi de l'utilisation de Muse",
+          "enableLabel": "Activer l'analyse d'utilisation de Muse",
+          "disabledDescription": "Lit les journaux de session Muse locaux pour afficher les statistiques de tokens, de modèles et de sessions.",
+          "scopeAll": "Toute l'utilisation locale de Muse",
+          "optionsLabel": "Options d'utilisation de Muse",
+          "refreshAriaLabel": "Actualiser l'utilisation de Muse",
+          "emptyMessage": "Aucune utilisation locale de Muse trouvée pour l'instant dans cette portée.",
+          "noCostNote": "Les journaux de session Muse enregistrent les tokens mais pas le coût, aucune estimation de coût n'est donc affichée.",
+          "recentSessionsDescription": "Sessions Muse locales les plus récentes dans cette portée."
+        },
         "usageFormatters": {
           "notScannedYet": "Pas encore analysé",
           "updatedAt": "Mis à jour : {{time}}",
@@ -34898,7 +34909,6 @@
       "noCostNote": "Cette vue affiche la consommation de tokens sans estimation du coût.",
       "title": "Suivi de l’utilisation pour {{provider}}",
       "enableLabel": "Activer l’analyse de l’utilisation pour {{provider}}",
-      "disabledDescription": "Lit les journaux de session {{provider}} locaux pour afficher les statistiques de tokens, de modèles et de sessions.",
       "scopeAll": "Toute l’utilisation locale pour {{provider}}",
       "optionsLabel": "Options d’utilisation pour {{provider}}",
       "refreshAriaLabel": "Actualiser les statistiques pour {{provider}}",

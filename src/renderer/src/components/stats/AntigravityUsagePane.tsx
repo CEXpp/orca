@@ -1,14 +1,14 @@
-import type { AntigravityUsageCoverage } from '../../../../shared/agent-usage/analytics/antigravity-usage-types'
 import { usageFailureMessage } from './usage-failure-message'
 import { useUsageObservation } from '../../store/slices/usage/use-usage-observation'
 import { Activity, Brain, DatabaseZap, FolderKanban, Sigma, Sparkles } from 'lucide-react'
 import type {
-  TokenUsageRange,
-  TokenUsageScope
-} from '../../../../shared/agent-usage/analytics/token-usage-types'
+  AntigravityUsageCoverage,
+  AntigravityUsageRange,
+  AntigravityUsageScope
+} from '../../../../shared/agent-usage/analytics/antigravity-usage-types'
 import { useAppStore } from '../../store'
 import { ClaudeUsageLoadingState } from './ClaudeUsageLoadingState'
-import { TokenUsageDetails } from './TokenUsageDetails'
+import { AntigravityUsageDetails } from './AntigravityUsageDetails'
 import { StatCard } from './StatCard'
 import { UsageFilterRadioGroup, UsageTrackingPaneShell } from './UsageTrackingPaneShell'
 import { formatReasoningTokens, formatTokens, formatUpdatedAt } from './usage-formatters'
@@ -17,8 +17,8 @@ import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { appStoreActions } from '@/store/actions'
 
 // Why: generic labels reuse the OpenCode pane's keys so both panes share one translation.
-const RANGE_OPTIONS: TokenUsageRange[] = ['7d', '30d', '90d', 'all']
-const RANGE_LABELS: Record<TokenUsageRange, string> = {
+const RANGE_OPTIONS: AntigravityUsageRange[] = ['7d', '30d', '90d', 'all']
+const RANGE_LABELS: Record<AntigravityUsageRange, string> = {
   get '7d'() {
     return translate('auto.components.stats.OpenCodeUsagePane.rangeLast7Days', 'Last 7 days')
   },
@@ -61,15 +61,11 @@ function ScanCoverage({ logSessions, conflicts, undated }: AntigravityUsageCover
   return <span className="mt-1 block">{details.filter(Boolean).join(' • ')}</span>
 }
 
-export function TokenUsagePane({
-  provider
-}: {
-  provider: 'Muse' | 'Antigravity'
-}): React.JSX.Element {
+export function AntigravityUsagePane(): React.JSX.Element {
+  const provider = 'Antigravity'
   const t = useTranslate()
   const intlLocale = useIntlLocale()
-  const prefix = provider === 'Muse' ? 'muse' : 'antigravity'
-  const scopeOptions: { value: TokenUsageScope; label: string }[] = [
+  const scopeOptions: { value: AntigravityUsageScope; label: string }[] = [
     {
       value: 'orca',
       label: t('auto.components.stats.OpenCodeUsagePane.e04c58327c', 'Orca worktrees only')
@@ -79,28 +75,28 @@ export function TokenUsagePane({
       label: t('usage.measured.scopeAll', 'All local {{provider}} usage', { provider })
     }
   ]
-  const scanState = useAppStore((state) => state[`${prefix}UsageScanState`])
-  const failure = useAppStore((state) => state[`${prefix}UsageFailure`])
+  const scanState = useAppStore((state) => state.antigravityUsageScanState)
+  const failure = useAppStore((state) => state.antigravityUsageFailure)
   const failureMessage = usageFailureMessage(failure, t)
-  const summary = useAppStore((state) => state[`${prefix}UsageSummary`])
-  const daily = useAppStore((state) => state[`${prefix}UsageDaily`])
-  const modelBreakdown = useAppStore((state) => state[`${prefix}UsageModelBreakdown`])
-  const projectBreakdown = useAppStore((state) => state[`${prefix}UsageProjectBreakdown`])
-  const recentSessions = useAppStore((state) => state[`${prefix}UsageRecentSessions`])
-  const scope = useAppStore((state) => state[`${prefix}UsageScope`])
-  const range = useAppStore((state) => state[`${prefix}UsageRange`])
+  const summary = useAppStore((state) => state.antigravityUsageSummary)
+  const daily = useAppStore((state) => state.antigravityUsageDaily)
+  const modelBreakdown = useAppStore((state) => state.antigravityUsageModelBreakdown)
+  const projectBreakdown = useAppStore((state) => state.antigravityUsageProjectBreakdown)
+  const recentSessions = useAppStore((state) => state.antigravityUsageRecentSessions)
+  const scope = useAppStore((state) => state.antigravityUsageScope)
+  const range = useAppStore((state) => state.antigravityUsageRange)
   const supportUnknown = useAppStore((state) => state.statsHostUsageSupport === 'unknown')
-  const observeUsage = appStoreActions[`observe${provider}Usage`]
-  const setUsageEnabled = appStoreActions[`set${provider}UsageEnabled`]
-  const refreshUsage = appStoreActions[`refresh${provider}Usage`]
-  const setUsageScope = appStoreActions[`set${provider}UsageScope`]
-  const setUsageRange = appStoreActions[`set${provider}UsageRange`]
+  const observeUsage = appStoreActions.observeAntigravityUsage
+  const setUsageEnabled = appStoreActions.setAntigravityUsageEnabled
+  const refreshUsage = appStoreActions.refreshAntigravityUsage
+  const setUsageScope = appStoreActions.setAntigravityUsageScope
+  const setUsageRange = appStoreActions.setAntigravityUsageRange
   const recordFeatureInteraction = appStoreActions.recordFeatureInteraction
 
   useUsageObservation(observeUsage)
 
   const handleRefresh = (): void => {
-    if (provider === 'Antigravity' && supportUnknown) {
+    if (supportUnknown) {
       appStoreActions.renewStatsHostView((supportsAntigravity, support) => {
         if (supportsAntigravity || support === 'unknown') {
           void refreshUsage()
@@ -129,18 +125,10 @@ export function TokenUsagePane({
         stateKnown={scanState !== null}
         retry={{ label: t('usage.failure.retry', 'Refresh'), onRefresh: handleRefresh }}
         title={title}
-        disabledDescription={
-          provider === 'Antigravity'
-            ? t(
-                'usage.antigravity.disabledDescription',
-                'Reads Antigravity session databases and logs stored locally on the selected host to show token, model, and session stats.'
-              )
-            : t(
-                'usage.measured.disabledDescription',
-                'Reads local {{provider}} session logs to show token, model, and session stats.',
-                { provider }
-              )
-        }
+        disabledDescription={t(
+          'usage.antigravity.disabledDescription',
+          'Reads Antigravity session databases and logs stored locally on the selected host to show token, model, and session stats.'
+        )}
         enableLabel={enableLabel}
         onEnabledChange={handleSetEnabled}
       />
@@ -161,18 +149,10 @@ export function TokenUsagePane({
     )
   }
 
-  const coverage = provider === 'Antigravity' && 'coverage' in scanState && scanState.coverage
-  const incompleteReasoning =
-    provider === 'Antigravity' &&
-    summary &&
-    'reasoningIncomplete' in summary &&
-    summary.reasoningIncomplete
+  const coverage = scanState.coverage
+  const incompleteReasoning = summary?.reasoningIncomplete
   const reasoningTokens = summary?.reasoningOutputTokens ?? 0
-  const hasAnyData = summary
-    ? summary.sessions > 0 || summary.events > 0
-    : 'hasAnyMuseData' in scanState
-      ? scanState.hasAnyMuseData
-      : scanState.hasAnyAntigravityData
+  const hasAnyData = summary?.hasAnyAntigravityData ?? scanState.hasAnyAntigravityData
 
   return (
     <UsageTrackingPaneShell
@@ -275,8 +255,7 @@ export function TokenUsagePane({
           {t('usage.measured.noCostNote', 'This view shows token usage without a cost estimate.')}
         </p>
 
-        <TokenUsageDetails
-          provider={provider}
+        <AntigravityUsageDetails
           daily={daily}
           modelBreakdown={modelBreakdown}
           projectBreakdown={projectBreakdown}

@@ -8085,6 +8085,17 @@
           "f6b7c8d9e0": "Billing period reset",
           "a7b8c9d0e1": "Grok account settings"
         },
+        "MuseUsagePane": {
+          "title": "Muse Usage Tracking",
+          "enableLabel": "Enable Muse usage analytics",
+          "disabledDescription": "Reads local Muse session logs to show token, model, and session stats.",
+          "scopeAll": "All local Muse usage",
+          "optionsLabel": "Muse usage options",
+          "refreshAriaLabel": "Refresh Muse usage",
+          "emptyMessage": "No local Muse usage found yet for this scope.",
+          "noCostNote": "Muse session logs record tokens but not cost, so no cost estimate is shown.",
+          "recentSessionsDescription": "Most recent local Muse sessions in this scope."
+        },
         "usageFormatters": {
           "notScannedYet": "Not scanned yet",
           "updatedAt": "Updated {{time}}",
@@ -34345,7 +34356,6 @@
       "noCostNote": "This view shows token usage without a cost estimate.",
       "title": "{{provider}} Usage Tracking",
       "enableLabel": "Enable {{provider}} usage analytics",
-      "disabledDescription": "Reads local {{provider}} session logs to show token, model, and session stats.",
       "scopeAll": "All local {{provider}} usage",
       "optionsLabel": "{{provider}} usage options",
       "refreshAriaLabel": "Refresh {{provider}} usage",

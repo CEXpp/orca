@@ -7073,6 +7073,17 @@
           "f6b7c8d9e0": "결제 기간 재설정",
           "a7b8c9d0e1": "Grok 계정 설정"
         },
+        "MuseUsagePane": {
+          "title": "Muse 사용량 추적",
+          "enableLabel": "Muse 사용량 분석 활성화",
+          "disabledDescription": "로컬 Muse 세션 로그를 읽어 토큰, 모델, 세션 통계를 표시합니다.",
+          "scopeAll": "모든 로컬 Muse 사용량",
+          "optionsLabel": "Muse 사용량 옵션",
+          "refreshAriaLabel": "Muse 사용량 새로고침",
+          "emptyMessage": "이 범위에서 아직 로컬 Muse 사용량을 찾지 못했습니다.",
+          "noCostNote": "Muse 세션 로그에는 토큰만 기록되고 비용은 기록되지 않으므로 비용 추정치를 표시하지 않습니다.",
+          "recentSessionsDescription": "이 범위에서 가장 최근의 로컬 Muse 세션입니다."
+        },
         "usageFormatters": {
           "notScannedYet": "아직 스캔하지 않음",
           "updatedAt": "{{time}} 업데이트됨",
@@ -34314,7 +34325,6 @@
       "noCostNote": "이 화면에는 예상 비용 없이 토큰 사용량이 표시됩니다.",
       "title": "{{provider}} 사용량 추적",
       "enableLabel": "{{provider}} 사용량 분석 사용",
-      "disabledDescription": "로컬 {{provider}} 세션 로그를 읽어 토큰, 모델, 세션 통계를 표시합니다.",
       "scopeAll": "모든 로컬 {{provider}} 사용량",
       "optionsLabel": "{{provider}} 사용량 옵션",
       "refreshAriaLabel": "{{provider}} 사용량 새로고침",

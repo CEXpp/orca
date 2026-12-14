@@ -1,5 +1,4 @@
-import { normalizeWindowsTranscriptPath } from '../../shared/file-access/wsl-paths'
-import { waitForPromiseWithSignal } from '../../shared/concurrency/abort-signal-reason'
+import { normalizeWindowsTranscriptPath, parseWslUncPath } from '../../shared/file-access/wsl-paths'
 import type { ConversationReadings } from './measured-calls'
 import { createHash } from 'node:crypto'
 import { isMissingTranscriptPathError } from '../ai-vault/discovery/session-path-absence'
@@ -7,16 +6,13 @@ import {
   wslGatedLstat,
   wslGatedReaddir
 } from '../native-chat/transcript-filesystem/wsl-transcript-fs-access'
-import {
-  openCodeWslPath,
-  openCodeWslClient
-} from '../ai-vault/scanners/opencode/reader-transport/session-scanner-opencode-wsl-client'
+import { readWslDatabase } from './wsl-database'
 import {
   ANTIGRAVITY_CHUNK_KINDS,
   compareAntigravityChunkFileNames,
   isAntigravityChunkFileName
 } from '../ai-vault/scanners/antigravity/session-scanner-antigravity-paths'
-import { resolveLegacyWorkspaces } from './conversation-workspaces'
+import { resolveLegacyWorkspaces, type PromptWorkspace } from './conversation-workspaces'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import {
@@ -73,7 +69,7 @@ export async function conversationRoots(
 ): Promise<ConversationRoots> {
   // WSL paths are authorized before the worker starts, including custom GEMINI_HOME.
   const local = [process.env.GEMINI_HOME, join(homedir(), '.gemini')].filter(
-    (home): home is string => !!home && !openCodeWslPath(normalizeWindowsTranscriptPath(home))
+    (home): home is string => !!home && !parseWslUncPath(normalizeWindowsTranscriptPath(home))
   )
   const homes = [...new Set([...local, ...wslGeminiHomes])]
   const managed = [join(userData, 'antigravity-agy-chat'), join(userData, 'antigravity-chat')]
@@ -189,8 +185,9 @@ export async function fallbackChunks(
 export async function discoverSources(
   roots: string[],
   scan: Discovery & { onProgress: () => void }
-): Promise<Map<string, Source[]>> {
+) {
   const { signal, onProgress } = scan
+  const promptLookups = new Map<string, PromptWorkspace>()
   const sources = new Map<string, Source[]>()
   for (const root of roots) {
     signal?.throwIfAborted()
@@ -219,52 +216,30 @@ export async function discoverSources(
     let workspaceUnavailable = false
     let workspaces = new Map<string, string>()
     const dbPath = join(root, 'conversation_summaries.db')
-    const wsl = openCodeWslPath(dbPath)
-    if (ids.length && (wsl || isSqliteAvailable())) {
+    const wsl = process.platform === 'win32' && parseWslUncPath(dbPath)
+    if (ids.length && isSqliteAvailable()) {
       try {
         if (!(await wslGatedLstat(dbPath, 'scan', signal)).isFile()) {
           throw new Error('Expected a regular summary database')
         }
-        if (wsl) {
-          const client = await openCodeWslClient(wsl.distro, dbPath, signal)
-          try {
-            for (let offset = 0; offset < ids.length; offset += 2000) {
-              const conversationIds = ids.slice(offset, offset + 2000)
-              const rows = await client.readAntigravitySummaryWorkspaces(
-                { dbPath: wsl.linuxPath, conversationIds },
-                signal
-              )
-              onProgress()
-              for (const [id, cwd] of rows ?? []) {
-                workspaces.set(id, cwd)
-              }
-            }
-          } finally {
-            const close = client.closeAntigravitySummaryWorkspaces(wsl.linuxPath)
-            await waitForPromiseWithSignal(close, signal)
-          }
-        } else {
-          const rows = readAntigravitySummaryWorkspacesByIds(dbPath, ids)
-          workspaces = new Map(rows)
-        }
+        const lookup = (path: string) => new Map(readAntigravitySummaryWorkspacesByIds(path, ids))
+        workspaces = wsl ? await readWslDatabase(dbPath, lookup, signal) : lookup(dbPath)
       } catch (error) {
         signal?.throwIfAborted()
         workspaceUnavailable = !isMissingTranscriptPathError(error)
       }
     }
-    if (await resolveLegacyWorkspaces(root, candidates, workspaces, signal, onProgress)) {
-      workspaceUnavailable = true
-    }
+    const failed = await resolveLegacyWorkspaces(root, candidates, workspaces, promptLookups, scan)
     onProgress()
     for (const source of candidates) {
-      source.workspaceUnavailable = workspaceUnavailable
+      source.workspaceUnavailable = workspaceUnavailable || failed
       source.cwd = workspaces.get(source.id) ?? null
       const group = sources.get(source.id) ?? []
       group.push(source)
       sources.set(source.id, group)
     }
   }
-  return sources
+  return { sources, promptLookups }
 }
 
 export async function fingerprint(source: Source, signal?: AbortSignal) {

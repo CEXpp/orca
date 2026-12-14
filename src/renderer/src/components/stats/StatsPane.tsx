@@ -7,7 +7,8 @@ import { ClaudeUsagePane } from './ClaudeUsagePane'
 import { CodexUsagePane } from './CodexUsagePane'
 import { GrokUsagePane } from './GrokUsagePane'
 import { OpenCodeUsagePane } from './OpenCodeUsagePane'
-import { TokenUsagePane } from './TokenUsagePane'
+import { MuseUsagePane } from './MuseUsagePane'
+import { AntigravityUsagePane } from './AntigravityUsagePane'
 import { UsageOverviewPane } from './UsageOverviewPane'
 import {
   StatsHostCaption,
@@ -299,9 +300,9 @@ function StatsPaneContent({
           ) : activeUsageTab === 'opencode' ? (
             <OpenCodeUsagePane />
           ) : activeUsageTab === 'muse' ? (
-            <TokenUsagePane provider="Muse" />
+            <MuseUsagePane />
           ) : activeUsageTab === 'antigravity' ? (
-            <TokenUsagePane provider="Antigravity" />
+            <AntigravityUsagePane />
           ) : null}
         </div>
       </div>

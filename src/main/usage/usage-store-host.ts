@@ -1,4 +1,3 @@
-import type { OpenCodeWslRuntime } from '../ai-vault/scanners/opencode/reader-transport/session-scanner-opencode-wsl-runtime'
 import type { AgentTokenUsageDaily } from '../../shared/telemetry/schemas/telemetry-agent-token-usage-schema'
 import type { UsageWorktreeRef } from './worktree-attribution/usage-worktree-metadata'
 
@@ -13,15 +12,12 @@ export type UsageTelemetryHost = {
 }
 
 export type AntigravityWslRequest = {
-  waitForReady: boolean
-  force: boolean
   retryDistros?: string[]
 }
 
 export type AntigravityWslSources = {
   confirmed: boolean
   geminiHomes: string[]
-  readers: OpenCodeWslRuntime[]
   unregisteredDistros?: string[]
 }
 
